@@ -38,9 +38,9 @@ Run all commands from the repository root.
   [official M4Raw repository](https://github.com/mylyu/M4Raw).
 
 Follow each dataset's terms of use. Keep downloaded files under `data/` or
-another local path; they are ignored by Git.
+another local path.
 
-The Fashion-MNIST paper split is defined directly by source indices:
+The Fashion-MNIST paper split is defined by source indices:
 
 - calibration: `train[50000:52000]` and `test[0:4000]`
 - test: `test[4000:10000]`
