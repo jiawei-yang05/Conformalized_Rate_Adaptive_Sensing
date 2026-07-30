@@ -5,6 +5,9 @@ This repository contains the code for **Conformalized Rate-Adaptive Sensing
 reconstruction path and applies full conformal calibration to choose a sampling
 rate with marginal coverage guarantees.
 
+Paper: [Conformalized Rate-Adaptive Sensing](https://arxiv.org/abs/2607.26887)
+by Jiawei Yang and Yao Zhang.
+
 The paper experiments use Fashion-MNIST and M4Raw brain MRI. Datasets,
 checkpoints, caches, and generated results are not stored in Git.
 
@@ -51,6 +54,7 @@ scripts/mri/                 M4Raw preparation, training, and evaluation
 tests/                       unit and runner tests
 environment.yml              tested Conda environment
 requirements.txt             pinned pip dependencies
+CITATION.cff                 citation metadata
 ```
 
 ## Fashion-MNIST
@@ -172,6 +176,22 @@ python scripts/mri/build_m4raw_results.py \
 
 The command defaults encode the experiment settings reported in the paper.
 Use `python <script> --help` to inspect optional smoke-run and device settings.
+
+## Citation
+
+If you use this code, please cite:
+
+```bibtex
+@misc{yang2026conformalizedrateadaptivesensing,
+      title={Conformalized Rate-Adaptive Sensing},
+      author={Jiawei Yang and Yao Zhang},
+      year={2026},
+      eprint={2607.26887},
+      archivePrefix={arXiv},
+      primaryClass={stat.ML},
+      url={https://arxiv.org/abs/2607.26887},
+}
+```
 
 ## License
 

@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "Conformalized Rate-Adaptive Sensing"
+type: software
+authors:
+  - family-names: "Yang"
+    given-names: "Jiawei"
+  - family-names: "Zhang"
+    given-names: "Yao"
+license: MIT
+repository-code: "https://github.com/jiawei-yang05/Conformalized_Rate_Adaptive_Sensing"
+url: "https://github.com/jiawei-yang05/Conformalized_Rate_Adaptive_Sensing"
+preferred-citation:
+  type: generic
+  title: "Conformalized Rate-Adaptive Sensing"
+  authors:
+    - family-names: "Yang"
+      given-names: "Jiawei"
+    - family-names: "Zhang"
+      given-names: "Yao"
+  year: 2026
+  month: 7
+  identifiers:
+    - type: other
+      value: "arXiv:2607.26887"
+      description: "arXiv identifier"
+  url: "https://arxiv.org/abs/2607.26887"
