@@ -9,10 +9,9 @@ SRC_PATH = PROJECT_ROOT / "src"
 if str(SRC_PATH) not in sys.path:
     sys.path.append(str(SRC_PATH))
 
-from hv_residuals import compute_keep_counts
 from dataset_fashion import PhysicsDegradation
 from physics import TrajectoryGenerator, build_sampling_mask
-from trajectory_features import get_condition_kwargs_from_config
+from trajectory_features import get_condition_kwargs_from_config, get_effective_mri_theta_grid
 
 
 def test_low_to_high_mri_trajectory_is_deterministic() -> None:
@@ -28,13 +27,12 @@ def test_low_to_high_mri_trajectory_is_deterministic() -> None:
 
 
 def test_low_to_high_effective_grid_adds_one_shared_column_each_step() -> None:
-    theta_grid = np.arange(1, 33, dtype=np.float64) / 32.0
-    keep_counts = compute_keep_counts(theta_grid, width=32)
+    theta_grid = get_effective_mri_theta_grid(width=32)
     trajectory = TrajectoryGenerator(32, 32, mode="mri", mri_order="low_to_high").generate()
     clean = torch.zeros((1, 32, 32), dtype=torch.float32)
 
     previous_mask = torch.zeros((1, 32, 32), dtype=torch.float32)
-    for theta, keep_count in zip(theta_grid, keep_counts):
+    for keep_count, theta in enumerate(theta_grid, start=1):
         mask = build_sampling_mask(clean, trajectory, float(theta), mode="mri")
         new_mask = mask - previous_mask
         assert int(mask[0, 0].sum().item()) == int(keep_count)

@@ -26,6 +26,10 @@ python scripts/run_fashion_paper.py --config fashion_main --seed 20261118 \
   --native results/vertical_scores.so --query-limit 1 --output results/fashion-check
 ```
 
+On macOS, build the C library for the same architecture as your Python
+environment. If you use Intel Python on Apple silicon, add
+`-arch x86_64` to the `cc` command.
+
 All three configurations use the same test draw. The 1,000-calibration
 experiment uses the full set of 6,000 calibration images to define entropy
 deciles for evaluation.

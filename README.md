@@ -27,6 +27,3 @@ checkpoints, and generated caches are not included.
 Start with one saved split and use `--query-limit 1` to check your setup
 with the full calibration set. Each run produces its sample split, per-image
 outcomes for four methods, and summary metrics.
-Start with one saved split and use `--query-limit 1` to check your setup
-with the full calibration set. Each run produces its sample split, per-image
-outcomes for four methods, and summary metrics.

@@ -44,34 +44,6 @@ def read_manifest_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def resolve_fashion_evaluation_split(
-    manifest_rows: list[dict[str, str]],
-) -> tuple[np.ndarray, np.ndarray]:
-    def select(source_split: str, start: int, stop: int) -> np.ndarray:
-        selected = sorted(
-            (
-                int(row["source_index"]),
-                row_index,
-            )
-            for row_index, row in enumerate(manifest_rows)
-            if row.get("source_split") == source_split
-            and start <= int(row.get("source_index", -1)) < stop
-        )
-        source_indices = [source_index for source_index, _ in selected]
-        if source_indices != list(range(start, stop)):
-            raise ValueError(f"Missing or duplicated Fashion-MNIST {source_split}[{start}:{stop}] rows.")
-        return np.asarray([row_index for _, row_index in selected], dtype=np.int32)
-
-    calibration = np.concatenate(
-        [
-            select("train", 50000, 52000),
-            select("test", 0, 4000),
-        ]
-    )
-    test = select("test", 4000, 10000)
-    return calibration, test
-
-
 def write_markdown(path: Path, content: str) -> None:
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(content)
@@ -231,48 +203,6 @@ def build_input_stack(
         physics_mode=physics_mode,
         physics_kwargs=physics_kwargs,
     )
-
-
-def load_cache_arrays(cache_dir: Path) -> dict[str, Any]:
-    required_files = {
-        "theta_grid": cache_dir / "theta_grid.npy",
-        "loss_l1": cache_dir / "loss_l1.npy",
-        "loss_mse": cache_dir / "loss_mse.npy",
-        "loss_weighted": cache_dir / "loss_weighted.npy",
-    }
-    arrays = {key: np.load(path) for key, path in required_files.items()}
-
-    optional_files = {
-        "target_features": cache_dir / "target_features.npy",
-        "input_features": cache_dir / "input_features.npy",
-        "recon_features": cache_dir / "recon_features.npy",
-        "input_recon_l1": cache_dir / "input_recon_l1.npy",
-        "input_recon_mse": cache_dir / "input_recon_mse.npy",
-        "pairwise_recon_l1": cache_dir / "pairwise_recon_l1.npy",
-        "pairwise_recon_mse": cache_dir / "pairwise_recon_mse.npy",
-    }
-    for key, path in optional_files.items():
-        if path.exists():
-            arrays[key] = np.load(path)
-
-    for path in sorted(cache_dir.glob("loss_*.npy")):
-        arrays[path.stem] = np.load(path)
-
-    for path in sorted(cache_dir.glob("gap_local_monotone*.npy")):
-        arrays[path.stem] = np.load(path)
-
-    for path in sorted(cache_dir.glob("innovation_*.npy")):
-        arrays[path.stem] = np.load(path)
-
-    for path in sorted(cache_dir.glob("horizontal_*.npy")):
-        arrays[path.stem] = np.load(path)
-
-    feature_names_path = cache_dir / "feature_names.json"
-    if feature_names_path.exists():
-        arrays["feature_names"] = read_json(feature_names_path)["feature_names"]
-    arrays["metadata"] = read_json(cache_dir / "metadata.json")
-    arrays["manifest_rows"] = read_manifest_rows(cache_dir / "manifest.csv")
-    return arrays
 
 
 def save_sample_bundle(

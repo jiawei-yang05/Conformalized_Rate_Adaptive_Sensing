@@ -10,11 +10,11 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from export_m4raw_coras_features import COUNTS, MAP_START, SIDE, expected_columns, verify_stage
 from coras import m4raw_horizontal as horizontal, hv_self_imputed as vertical
 from coras.storage import read, run_directory, save, sha256, write_json
 from coras.timing import pattern
 from coras.paper import configuration, finish, limit_queries, static_action
+from scripts.mri.export_m4raw_coras_features import COUNTS, MAP_START, SIDE, expected_columns, verify_stage
 
 
 LAST = len(COUNTS) - 1

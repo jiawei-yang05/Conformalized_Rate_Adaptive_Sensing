@@ -8,8 +8,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from coras.paper import configuration, finish, fingerprint, limit_queries, static_action, summarize
 from coras.storage import code_hashes, environment, read, run_directory, save, sha256, write_json
-import knee_vertical as knee
-from subset_knee_coras_bank import ROLES, read_rows, select
+from scripts.mri.fastmri import knee_vertical as knee
+from scripts.mri.fastmri.subset_knee_coras_bank import ROLES, read_rows, select
 
 
 FIELD = {"1.494000": "1.5T", "2.893620": "3T"}

@@ -16,7 +16,6 @@ if str(current_dir) not in sys.path:
 from trajectory_cache import (
     build_input_stack,
     build_manifest_rows,
-    load_cache_arrays,
     load_grayscale_tensor,
     load_model,
     make_study_dir,
