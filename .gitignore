@@ -2,6 +2,10 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.venv/
+.env
+.env.*
+!.env.example
 
 data/
 experiments/
@@ -9,6 +13,9 @@ logs/
 manifests/
 results/
 checkpoints/
+cache/
+runs/
+internal/
 
 *.h5
 *.hdf5
@@ -17,3 +24,6 @@ checkpoints/
 *.pt
 *.pth
 *.zip
+*.so
+*.dylib
+*.dll
