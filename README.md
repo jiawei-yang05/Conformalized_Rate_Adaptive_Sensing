@@ -2,7 +2,7 @@
 
 CoRAS predicts when to stop acquiring measurements from an early image
 reconstruction and calibrates that prediction with full conformal prediction.
-The December 9 experiments use Fashion-MNIST, M4Raw brain MRI, and NYU fastMRI knee.
+The experiments use Fashion-MNIST, M4Raw brain MRI, and NYU fastMRI knee.
 
 [Paper](https://arxiv.org/abs/2607.26887) by Jiawei Yang and Yao Zhang.
 
