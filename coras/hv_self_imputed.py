@@ -1,66 +1,16 @@
-"""Section 4.1 timing and exact candidate-specific q90 calibration.
+"""Exact candidate-specific q90 calibration.
 
 No evaluation labels or experiment paths enter this numerical module.
 """
 from __future__ import annotations
 
-import hashlib
 import numpy as np
 
 from .hv_quantile import weighted_quantile_rows
 from .numerics import _stable_logistic
 
-SUPPORT = np.arange(5, 32, dtype=np.int32)
-DECISIONS = np.arange(5, 10, dtype=np.int32)
-
-
-def fingerprint(*arrays):
-    h = hashlib.sha256()
-    for value in arrays:
-        a = np.ascontiguousarray(value)
-        h.update(str((a.dtype.str, a.shape)).encode()); h.update(a.tobytes())
-    return h.hexdigest()
-
-
-def timing(omega, labels):
-    """All augmented points, including the candidate query, use the same rule."""
-    omega = np.asarray(omega, dtype=np.float64)
-    labels = np.asarray(labels)
-    assert omega.ndim == labels.ndim == 1 and omega.shape == labels.shape
-    assert np.isfinite(omega).all() and ((omega >= 0) & (omega <= 1)).all()
-    cuts = np.quantile(omega, np.arange(1, 10)/10, method='linear')
-    groups = np.searchsorted(cuts, omega, side='right')
-    sizes = np.bincount(groups, minlength=10)
-    counts = np.array([np.bincount(groups, weights=labels <= r, minlength=10)
-                       for r in DECISIONS], dtype=np.int32).T
-    other = counts[groups] - (labels[:, None] <= DECISIONS)
-    R = np.max(np.where(5*other <= sizes[groups, None], DECISIONS, 5), axis=1)
-    return R.astype(np.int32), cuts, groups, sizes
-
-
-def timing_reference(omega, labels):
-    omega = np.asarray(omega, dtype=np.float64)
-    cuts = np.quantile(omega, np.arange(1, 10)/10, method='linear')
-    groups = np.searchsorted(cuts, omega, side='right')
-    result = []
-    for j in range(len(labels)):
-        members = np.flatnonzero(groups == groups[j])
-        feasible = [5]
-        for r in range(5, 10):
-            count = sum(int(labels[k] <= r) for k in members if k != j)
-            if 5*count <= len(members): feasible.append(r)
-        result.append(max(feasible))
-    return np.asarray(result, np.int32)
-
-
 def squared(a, b):
     return np.maximum(np.sum(a*a, axis=1)[:, None] + np.sum(b*b, axis=1)[None, :] - 2*a@b.T, 0)
-
-
-def geometry(a, b, with_poly):
-    if with_poly:
-        return np.stack([(a[:, None, 0]-b[None, :, 0])**2, squared(a[:, 1:], b[:, 1:])])
-    return squared(a, b)[None, :, :]
 
 
 def calibration_terms(log, residual):
@@ -129,9 +79,3 @@ def direct(state, residual, tau):
         quantiles[j] = residual[order[pos]]; scores[j] = residual[j]-quantiles[j]
     objective = np.mean(scores*(.9-(scores < 0)))
     return objective, int(np.sum(scores[:-1] >= scores[-1])), int(np.sum(scores[:-1] == scores[-1])), quantiles[-1], scores
-
-
-def prediction(counts, ncal, R):
-    accepted = counts/ncal > .1
-    raw = np.max(np.where(accepted, SUPPORT, -1), axis=1)
-    return np.maximum(np.where(raw < 0, 31, raw), R).astype(np.int32)
