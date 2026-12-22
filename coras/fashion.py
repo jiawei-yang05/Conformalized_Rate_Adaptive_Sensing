@@ -6,7 +6,7 @@ import numpy as np
 from . import hv_band_energy as horizontal
 from .hv_self_imputed import squared
 from .native_scores import compact_terms, residual_groups
-from .paper import static_action
+from .paper import static_action, vertical_result
 from .storage import oracle, read, save
 from .timing import configurations
 
@@ -63,14 +63,16 @@ def select(native, cal, test, targets, rc_rows, rq, mapping, support, features, 
     grid = bandwidth_grid(fixed)
     state = read(checkpoint) if checkpoint.exists() else dict(
         next_config=np.array(0), objective=np.full(mapping.shape, np.inf),
-        counts=np.zeros(mapping.shape, np.int32), selected=np.full(mapping.shape, -1, np.int32))
-    configs = np.unique(mapping)
+        counts=np.full(mapping.shape, -1, np.int32), selected=np.full(mapping.shape, -1, np.int32))
+    valid = support >= rq[:, None]
+    configs = np.unique(mapping[valid])
     for index in range(int(state["next_config"]), len(configs)):
         config = configs[index]
-        q = np.flatnonzero(np.any(mapping == config, axis=1))
-        labels = np.flatnonzero(np.any(mapping[q] == config, axis=0))
+        mask = valid & (mapping == config)
+        q = np.flatnonzero(mask.any(axis=1))
+        labels = np.flatnonzero(mask.any(axis=0))
         cells = np.ix_(q, labels)
-        compatible = np.ascontiguousarray(mapping[cells] == config, dtype=np.uint8)
+        compatible = np.ascontiguousarray(mask[cells], dtype=np.uint8)
         rc, query_r = rc_rows[config], rq[q]
         hc, sc = zip(*(features[row, r] for row, r in zip(cal, rc, strict=True)))
         hq, sq = zip(*(features[row, r] for row, r in zip(test[q], query_r, strict=True)))
@@ -81,8 +83,8 @@ def select(native, cal, test, targets, rc_rows, rq, mapping, support, features, 
                        (h_cal[:, None] - h_cal) ** 2, squared(sc, sc)))
         cq = np.stack(((time_cal[:, None] - time_query) ** 2,
                        (h_cal[:, None] - h_query) ** 2, squared(sc, sq)))
-        residual = (np.maximum(targets, rc) - hc).astype(np.int32)
-        query = (np.maximum(support[labels], query_r[:, None]) - hq[:, None]).astype(np.int32)
+        residual = (targets - hc).astype(np.int32)
+        query = (support[labels] - hq[:, None]).astype(np.int32)
         grouped = residual_groups(residual)
         insert = np.searchsorted(grouped[1], query, side="right").astype(np.int32)
 
@@ -106,12 +108,8 @@ def select(native, cal, test, targets, rc_rows, rq, mapping, support, features, 
         state["next_config"] = np.array(index + 1)
         save(checkpoint, **state)
         print(f"{checkpoint.stem}: {index + 1}/{len(configs)} configurations", flush=True)
-    if np.any(state["selected"] < 0):
-        raise ValueError("Incomplete bandwidth selection")
-    pvalues = (state["counts"] + 1) / (len(cal) + 1)
-    upper = np.max(np.where(pvalues > .1, support, -1), axis=1)
-    return dict(stop=np.maximum(np.where(upper < 0, 31, upper), rq), R=rq, pvalues=pvalues,
-                temperature=grid[state["selected"]], rank_count=state["counts"])
+    result = vertical_result(support, rq, state["counts"], state["selected"], grid, len(cal))
+    return dict(result, rank_count=state["counts"])
 
 
 def predict(cache, config, cal, test, native, inputs, out, workers):

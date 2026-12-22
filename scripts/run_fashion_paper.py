@@ -67,7 +67,8 @@ def main():
                         target=target, has_hit=hit, covered=stop >= target,
                         success=loss[np.arange(len(stop)), stop] <= threshold, sampling=sampling,
                         excess=sampling - reference_rate, true_entropy=entropy[test],
-                        entropy_group=np.searchsorted(cuts, entropy[test], side="right"))
+                        entropy_group=np.searchsorted(config["plot_edges"], entropy[test], side="right"),
+                        entropy_decile=np.searchsorted(cuts, entropy[test], side="right"))
             save(out / f"{method}.npz", **data)
             summary[method] = summarize(data)
         finish(out, summary)

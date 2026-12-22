@@ -186,16 +186,17 @@ def main():
                 positions = {(role, j, r): local[source(row, r)]
                              for role, part, rs in (("calibration", cal, rc), ("test", test, rq[None, :]))
                              for j, row in enumerate(part) for r in np.unique(rs[:, j])}
-                stop, pvalues, bandwidth = knee.fit_vertical(targets, support, rc, rq, mapping, positions,
+                details = knee.fit_vertical(targets, support, rc, rq, mapping, positions,
                     distances, method == "coras_fixed", {"calibration": horizontal[cal], "test": horizontal[test]})
-                details = dict(R=common[rq], H=lines[index, horizontal[test, rq]],
-                               pvalues=pvalues, temperature=bandwidth)
+                stop = details.pop("stop")
+                details.update(decision_lines=common[rq], H=lines[index, horizontal[test, rq]])
             else:
                 stop = np.full(len(test), static_action(targets, support[-1]))
             observed = lines[index, stop]
             target = pooled[f"{kind}_oracle_lines"][test]
             data = dict(**details, row_ids=ids[test], patient=patients[test], field=fields[test], stop=stop,
-                        stop_lines=observed, target=target, supports=lines[:, -1], true_entropy=entropy[test],
+                        stop_lines=observed, target=pooled[f"{kind}_target"][test], target_lines=target,
+                        supports=lines[:, -1], true_entropy=entropy[test],
                         has_hit=np.ones(len(test), dtype=bool),
                         covered=observed >= target, success=pooled[f"{kind}_loss"][test, stop] <= threshold,
                         sampling=observed / lines[:, -1], excess=(observed - reference) / lines[:, -1],

@@ -1,9 +1,29 @@
-# Reproduce the December 9 experiments
+# Reproduce the arXiv v3 experiments
 
 Run the commands from the repository root. The five configurations in
 `configs/` contain the ordered paper seeds. Use the same trained checkpoint
 for all 50 splits of each dataset. Keep datasets, weights, and generated
 caches in local directories.
+
+Use a fresh output directory for each configuration. The v3 experiments
+use the same sample splits, early decisions and Horizontal predictions as
+arXiv v2. Generate the calibration results and plots with the same code version.
+
+## Stopping rule
+
+For CoRAS and CoRAS-fixed, each candidate `z` starts with the original
+first-hit times for calibration images and the proposed time `z` for the
+test image. Use `T - H` for the weighted quantile correction, including
+negative residuals when the target was reached before the decision.
+Select the bandwidth separately for each candidate by leave-one-out
+pinball loss. Rank the corrected residuals using the same first-hit times.
+
+The output arrays use action indices. Only candidates at or after the
+decision `R` are eligible. Earlier columns in `pvalues` and `temperature`
+are NaN. Each column corresponds to an index in `candidate_support`.
+The stop is the largest eligible candidate with p-value strictly above
+0.1. If none qualify, the stop is `R` and `empty` is true. If only `R`
+qualifies, the stop is also `R` and `empty` is false.
 
 ## Fashion-MNIST
 
@@ -32,7 +52,12 @@ environment. If you use Intel Python on Apple silicon, add
 
 All three configurations use the same test draw. The 1,000-calibration
 experiment uses the full set of 6,000 calibration images to define entropy
-deciles for evaluation.
+deciles for the Horizontal error and Vertical residual plots. Horizontal
+absolute error compares H with max(T, 3). The signed residual is T − H.
+For a trajectory that never reaches the threshold, T is 31 and
+`has_hit` is false. Stopping coverage and actual MSE success are recorded
+separately. All four methods measure excess sampling relative to the
+learned first-hit time bounded below by action 3.
 
 ## M4Raw brain MRI
 
@@ -89,7 +114,9 @@ python "$knee/run_fastmri_paper.py" --bank data/knee-bank \
 
 The runner matches patients using 24-line features and samples 415 slices
 at 1.5 T and 585 at 3 T per role. The terminal action uses each slice's own
-full line count.
+full line count. The arrays `R`, `target` and `stop` use grid indices.
+Use `decision_lines`, `target_lines` and `stop_lines` for physical line
+counts. The Horizontal forecast `H` is in lines.
 
 ## Vertical calibration coordinates
 
@@ -124,5 +151,25 @@ python scripts/plot_paper.py m4raw_main \
 ```
 
 The plot command generates coverage, sampling, and excess sampling views
-and CSVs. For Fashion it also generates the timing, Horizontal error,
-and residual plots.
+and CSVs. The performance plots use fixed reference-image entropy intervals
+from `plot_edges` in each configuration. The interval means weight the
+50 splits equally for Fashion and weight each test appearance equally
+for MRI. Error bars show the sample standard deviation across splits.
+For Fashion the command also generates timing, Horizontal error and
+residual plots. The residual distribution averages the within-decile
+probabilities across splits. Performance CSVs report rates as fractions.
+The early-resolution CSV reports percentages.
+
+## Check the results
+
+These are the mean stopping coverage and sampling rate over 50 splits,
+in percent, using the manuscript checkpoints. Each split has equal weight.
+The final column counts empty sets across all test appearances.
+
+| Configuration | CoRAS coverage / sampling | CoRAS-fixed coverage / sampling | Empty sets (CoRAS / CoRAS-fixed) |
+| --- | ---: | ---: | ---: |
+| `fashion_main` | 91.874 / 43.066 | 92.571 / 44.127 | 116 / 19 |
+| `fashion_cal1000` | 93.138 / 45.693 | 92.601 / 45.677 | 54 / 35 |
+| `fashion_c002` | 91.762 / 52.441 | 92.101 / 53.531 | 142 / 1 |
+| `m4raw_main` | 95.532 / 45.633 | 92.246 / 46.269 | 843 / 32 |
+| `fastmri_main` | 90.258 / 52.855 | 89.984 / 59.170 | 635 / 343 |

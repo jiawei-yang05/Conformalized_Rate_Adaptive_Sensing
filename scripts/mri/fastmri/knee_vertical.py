@@ -6,10 +6,10 @@ import json
 import numpy as np
 
 from coras import hv_self_imputed as vertical
+from coras.paper import vertical_result
 from coras.timing import pattern
 
 
-ALPHA = .1
 TEMPERATURES = [.003125, .0125, .05]
 
 
@@ -76,17 +76,19 @@ def fit_vertical(targets, support, rc_rows, rq, mapping, positions, distances, f
     best = np.full(mapping.shape, np.inf)
     counts = np.zeros(mapping.shape, dtype=np.int32)
     selected = np.full(mapping.shape, -1, dtype=np.int32)
-    for config in np.unique(mapping):
-        q = np.flatnonzero(np.any(mapping == config, axis=1))
-        label = np.flatnonzero(np.any(mapping[q] == config, axis=0))
+    valid = support >= rq[:, None]
+    for config in np.unique(mapping[valid]):
+        mask = valid & (mapping == config)
+        q = np.flatnonzero(mask.any(axis=1))
+        label = np.flatnonzero(mask.any(axis=0))
         rc = rc_rows[config]
         hc = horizontal["calibration"][np.arange(len(rc)), rc]
         hq = horizontal["test"][q, rq[q]]
         if np.any(hc < rc) or np.any(hq < rq[q]):
             raise ValueError("Missing or infeasible Horizontal forecast.")
         cc, cq = geometry(positions, distances, rc, rq[q], q, support[-1] - support[0], hc, hq)
-        residual = np.maximum(targets, rc) - hc
-        query_residual = np.maximum(support[label], rq[q, None]) - hq[:, None]
+        residual = targets - hc
+        query_residual = support[label] - hq[:, None]
         for j, temp in enumerate(temps):
             inverse = 1 / np.asarray(temp)
             terms = vertical.calibration_terms(-np.einsum("kij,k->ij", cc, inverse), residual)
@@ -95,15 +97,11 @@ def fit_vertical(targets, support, rc_rows, rq, mapping, positions, distances, f
                 cells = np.ix_(q[batch], label)
                 log = -np.einsum("kij,k->ij", cq[:, :, batch], inverse)
                 objective, result, _, _ = vertical.evaluate(terms, residual, log, query_residual[batch])
-                better = (mapping[cells] == config) & (objective < best[cells])
+                better = mask[cells] & (objective < best[cells])
                 best[cells] = np.where(better, objective, best[cells])
                 counts[cells] = np.where(better, result, counts[cells])
                 selected[cells] = np.where(better, j, selected[cells])
-    if np.any(selected < 0):
-        raise ValueError("Some candidate labels did not receive a Vertical calibration.")
-    pvalues = (counts + 1) / (len(targets) + 1)
-    upper = np.max(np.where(pvalues > ALPHA, support, -1), axis=1)
-    return np.maximum(np.where(upper < 0, support[-1], upper), rq), pvalues, np.asarray(temps)[selected]
+    return vertical_result(support, rq, counts, selected, np.asarray(temps), len(targets))
 
 
 def load_horizontal(root, bank, roles, common, decisions, threshold):

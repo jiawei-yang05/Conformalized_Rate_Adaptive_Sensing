@@ -34,15 +34,26 @@ def main():
         protocol = json.loads((folder / "protocol.json").read_text())
         if protocol["query_limit"] is not None:
             raise ValueError(f"Paper plots require full test sets: {folder}")
-        runs.append((seed, [read(folder / f"{m}.npz") for m in METHODS]))
-    groups = 10 if config["dataset"] == "fashion" else len(config["plot_edges"]) + 1
-    args.output.mkdir(parents=True)
-    with (args.output / "by_run.csv").open("x", newline="") as f:
+        results = [read(folder / f"{m}.npz") for m in METHODS]
+        if any("empty" not in result for result in results[2:]):
+            raise ValueError(f"Revised plots require revised calibration results: {folder}")
+        runs.append((seed, results))
+    plot_runs(config, runs, args.output)
+
+
+def plot_runs(config, runs, output):
+    edges = [0, *config["plot_edges"], 1]
+    groups = len(edges) - 1
+    intervals = [f"[{a:.3f}, {b:.3f})" for a, b in zip(edges, edges[1:])]
+    intervals[-1] = intervals[-1][:-1] + "]"
+    output.mkdir(parents=True)
+    with (output / "by_run.csv").open("x", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["seed", "method", "coverage", "success", "sampling", "excess"])
+        writer.writerow(["seed", "method", "coverage", "success", "sampling", "excess", "empty_count"])
         for seed, results in runs:
             for method, values in zip(METHODS, results):
-                writer.writerow([seed, method, *(np.mean(values[k]) for k in ("covered", "success", "sampling", "excess"))])
+                means = [np.mean(values[k]) for k in ("covered", "success", "sampling", "excess")]
+                writer.writerow([seed, method, *means, values["empty"].sum() if "empty" in values else ""])
     for metric, key in (("coverage", "covered"), ("sampling", "sampling"), ("excess", "excess")):
         fig, ax = plt.subplots(figsize=(7.4, 3.7))
         ax.boxplot([[100 * np.mean(results[i][key]) for _, results in runs] for i in range(4)])
@@ -50,32 +61,34 @@ def main():
         ax.set_ylabel(f"{metric.title()} (%)")
         if key == "covered":
             ax.axhline(90, color="0.4", linestyle="--")
-        fig.savefig(args.output / f"{metric}_by_run.pdf", bbox_inches="tight")
+        fig.savefig(output / f"{metric}_by_run.pdf", bbox_inches="tight")
         plt.close(fig)
-        fig, ax = plt.subplots(figsize=(8.4, 3.7))
-        with (args.output / f"{metric}_by_entropy.csv").open("x", newline="") as f:
+        fig, ax = plt.subplots(figsize=(max(8.4, 1.25 * groups), 4.6))
+        with (output / f"{metric}_by_entropy.csv").open("x", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow(["method", "group", "rate", "test_appearances"])
+            writer.writerow(["method", "group", "rate", "test_appearances", "sd", "entropy_left", "entropy_right"])
             for i, (label, color) in enumerate(zip(LABELS, COLORS)):
                 buckets = [[results[i][key][results[i]["entropy_group"] == g] for _, results in runs]
                            for g in range(groups)]
-                aggregate = [np.mean([np.mean(run) for run in bucket if run.size])
-                             if config["dataset"] == "fashion" else np.mean(np.concatenate(bucket))
-                             for bucket in buckets]
-                writer.writerows((METHODS[i], g + 1, value, sum(map(len, bucket)))
-                                 for g, (value, bucket) in enumerate(zip(aggregate, buckets)))
-                ax.bar(np.arange(groups) + (i - 1.5) * .19, np.asarray(aggregate) * 100,
-                       .18, label=label, color=color)
-        ax.set_xticks(np.arange(groups), np.arange(1, groups + 1))
-        ax.set(xlabel="True-image entropy group", ylabel=f"{metric.title()} (%)")
+                means = np.array([[run.mean() for run in bucket] for bucket in buckets])
+                sizes = np.array([[len(run) for run in bucket] for bucket in buckets])
+                weights = None if config["dataset"] == "fashion" else sizes
+                aggregate = np.average(means, axis=1, weights=weights)
+                sd = means.std(axis=1, ddof=1)
+                writer.writerows((METHODS[i], g + 1, value, sizes[g].sum(), sd[g], edges[g], edges[g + 1])
+                                 for g, value in enumerate(aggregate))
+                ax.bar(np.arange(groups) + (i - 1.5) * .19, aggregate * 100,
+                       .18, yerr=sd * 100, capsize=2, label=label, color=color)
+        ax.set_xticks(np.arange(groups), intervals, fontsize=8)
+        ax.set(xlabel="True-image intensity entropy interval", ylabel=f"{metric.title()} (%)")
         if key == "covered":
             ax.axhline(90, color="0.4", linestyle="--")
-        ax.legend(ncols=2)
-        fig.savefig(args.output / f"{metric}_by_entropy.pdf", bbox_inches="tight")
+        ax.legend(ncols=4, loc="lower center", bbox_to_anchor=(.5, 1.01), frameon=False)
+        fig.savefig(output / f"{metric}_by_entropy.pdf", bbox_inches="tight")
         plt.close(fig)
     if config["dataset"] == "fashion":
         from coras.fashion_plots import plot_diagnostics
-        plot_diagnostics(runs, args.output)
+        plot_diagnostics(runs, output)
 
 
 if __name__ == "__main__":

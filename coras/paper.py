@@ -19,6 +19,17 @@ def static_action(targets, last):
     return int(np.quantile(np.r_[targets, last], .9, method="higher"))
 
 
+def vertical_result(support, decision, counts, selected, grid, ncal):
+    valid = support >= decision[:, None]
+    if not np.array_equal(selected >= 0, valid):
+        raise ValueError("Vertical selection must cover exactly the feasible candidates")
+    pvalues = np.where(valid, (counts + 1) / (ncal + 1), np.nan)
+    accepted = pvalues > .1
+    return dict(stop=np.where(accepted, support, decision[:, None]).max(axis=1),
+                empty=~accepted.any(axis=1), R=decision, candidate_support=support,
+                pvalues=pvalues, temperature=np.where(valid[:, :, None], grid[selected], np.nan))
+
+
 def limit_queries(test, limit):
     if limit is None:
         return test

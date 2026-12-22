@@ -10,15 +10,14 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from coras import m4raw_horizontal as horizontal, hv_self_imputed as vertical
+from coras import m4raw_horizontal as horizontal, hv_self_imputed as vertical, hv_quantile, paper
 from coras.storage import read, run_directory, save, sha256, write_json
 from coras.timing import pattern
-from coras.paper import configuration, finish, limit_queries, static_action
+from coras.paper import configuration, finish, limit_queries, static_action, vertical_result
 from scripts.mri.export_m4raw_coras_features import COUNTS, MAP_START, SIDE, expected_columns, verify_stage
 
 
 LAST = len(COUNTS) - 1
-ALPHA = 0.1
 
 
 def band_profiles() -> np.ndarray:
@@ -163,7 +162,8 @@ def horizontal_predictions(prefix, states, threshold, path):
 
 def select_vertical(cal, test, targets, config_times, r_query, mapping, support,
                     prediction, distances, grid, checkpoint):
-    configs = np.unique(mapping)
+    valid = support >= r_query[:, None]
+    configs = np.unique(mapping[valid])
     state = read(checkpoint) if checkpoint.exists() else {
         "next_configuration": np.array(0),
         "objective": np.full(mapping.shape, np.inf),
@@ -172,10 +172,11 @@ def select_vertical(cal, test, targets, config_times, r_query, mapping, support,
     }
     for index in range(int(state["next_configuration"]), len(configs)):
         config = int(configs[index])
-        q = np.flatnonzero(np.any(mapping == config, axis=1))
-        labels = np.flatnonzero(np.any(mapping[q] == config, axis=0))
+        mask = valid & (mapping == config)
+        q = np.flatnonzero(mask.any(axis=1))
+        labels = np.flatnonzero(mask.any(axis=0))
         ix = np.ix_(q, labels)
-        compatible = mapping[ix] == config
+        compatible = mask[ix]
         rc, rq = config_times[config], r_query[q]
         nc, nq = prediction[cal, rc], prediction[test[q], rq]
         if np.any(nc < rc) or np.any(nq < rq):
@@ -188,8 +189,8 @@ def select_vertical(cal, test, targets, config_times, r_query, mapping, support,
         cq = np.array([(rc[:, None] - rq) ** 2 / scale**2,
                        (nc[:, None] - nq) ** 2 / scale**2,
                        distances(cal, rc, test[q], rq)])
-        residual = np.maximum(targets, rc) - nc
-        query = np.maximum(support[labels], rq[:, None]) - nq[:, None]
+        residual = targets - nc
+        query = support[labels] - nq[:, None]
         for ti, temperature in enumerate(grid):
             inverse = 1 / temperature
             terms = vertical.calibration_terms(-np.einsum("kij,k->ij", cc, inverse), residual)
@@ -206,16 +207,7 @@ def select_vertical(cal, test, targets, config_times, r_query, mapping, support,
         state["next_configuration"] = np.array(index + 1)
         save(checkpoint, **state)
         print(f"{checkpoint.stem}: configuration {index + 1}/{len(configs)}", flush=True)
-    if np.any(state["selected"] < 0):
-        raise ValueError("Missing Vertical selection")
-    pvalues = (state["counts"] + 1) / (len(cal) + 1)
-    upper = np.max(np.where(pvalues > ALPHA, support, -1), axis=1)
-    return {
-        "stop": np.maximum(np.where(upper < 0, LAST, upper), r_query),
-        "R": r_query,
-        "pvalues": pvalues,
-        "temperature": grid[state["selected"]],
-    }
+    return vertical_result(support, r_query, state["counts"], state["selected"], grid, len(cal))
 
 
 def first_crossing(loss, threshold):
@@ -259,7 +251,8 @@ def run(args):
         "stage": sha256(args.cache / f"stage-{args.stage:02d}.json"),
         "early_stage": sha256(args.cache / "stage-17.json"),
         "code": {p.name: sha256(p) for p in
-                 (Path(__file__), Path(horizontal.__file__), Path(vertical.__file__))},
+                 (Path(__file__), Path(horizontal.__file__), Path(vertical.__file__),
+                  Path(paper.__file__), Path(hv_quantile.__file__))},
         "decision_window": [args.low, args.high],
         "groups": args.groups,
         "threshold": args.threshold,
@@ -300,7 +293,8 @@ def run(args):
                 outcome = adaptive_results[name]
             else:
                 bound = static_action(targets[cal], LAST)
-                outcome = {"stop": np.full(len(test), min(bound, LAST), dtype=np.int32)}
+                outcome = {"stop": np.full(len(test), min(bound, LAST), dtype=np.int32),
+                           "candidate_support": support}
             stop = outcome["stop"]
             metrics = {
                 "covered": stop >= targets[test],
@@ -311,7 +305,7 @@ def run(args):
             entropy_true = base["true_entropy"][test]
             save(args.output / f"{name}.npz", **outcome, **metrics, row_ids=base["row_ids"][test],
                  target=targets[test], study_id=base["study_id"][test], true_entropy=base["true_entropy"][test],
-                 has_hit=targets[test] <= LAST, candidate_support=support,
+                 has_hit=targets[test] <= LAST,
                  entropy_group=np.searchsorted(configuration("m4raw_main")["plot_edges"], entropy_true, side="right"))
             summary[name] = {key: float(values.mean()) for key, values in metrics.items()}
         finish(args.output, summary)

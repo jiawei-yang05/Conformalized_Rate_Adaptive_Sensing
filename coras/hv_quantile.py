@@ -20,6 +20,9 @@ def weighted_quantile_rows(
     cumulative = np.cumsum(weights, axis=1)
     indices = np.argmax(cumulative >= float(quantile), axis=1)
     indices = np.where(cumulative[:, -1] >= float(quantile), indices, values.size - 1)
+    # 等权时直接使用顺序统计量，避免 0.1 累加九次后小于 0.9。
+    uniform = np.all(weights == weights[:, :1], axis=1)
+    indices[uniform] = int(np.ceil(quantile * values.size)) - 1
     return values[indices]
 
 

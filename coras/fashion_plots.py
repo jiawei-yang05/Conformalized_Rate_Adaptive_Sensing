@@ -8,7 +8,8 @@ def plot_diagnostics(runs, output):
     plots = (
         ("resolved_by_early_entropy_top", "Early reconstruction entropy group", "Resolved (%)", 30),
         ("horizontal_error", "True-image entropy decile", "Absolute error (steps)", 10),
-        ("vertical_residuals", "True-image entropy decile", "Signed prediction error (steps)", 10),
+        ("vertical_residuals", "Reference-image entropy decile",
+         r"Vertical residual $e_j=T_j-\widehat{T}_j^H$ (sampling steps)", 10),
     )
     for name, xlabel, ylabel, count in plots:
         fig, ax = plt.subplots(figsize=(9.3 if count == 30 else 7.5, 3.7))
@@ -26,19 +27,19 @@ def plot_diagnostics(runs, output):
                             mask = data["early_entropy_group"] == group
                             values = 100 * (data["has_hit"] & (data["target"] <= data["R"]))
                         else:
-                            mask = data["entropy_group"] == group
-                            lower = data["R"] if name == "vertical_residuals" else 3
-                            values = np.maximum(data["target"], lower) - data["horizontal"]
+                            mask = data["entropy_decile"] == group
+                            target = data["target"].astype(int)
+                            values = target - data["horizontal"]
                             if name == "horizontal_error":
-                                values = np.abs(values)
+                                values = np.abs(np.maximum(target, 3) - data["horizontal"])
                         if mask.any():
                             buckets.append(values[mask])
                     if not buckets:
                         continue
                     points.append(group + 1 + offset)
                     if name == "vertical_residuals":
-                        support = np.arange(-28, 29)
-                        prob = np.mean([np.bincount(b + 28, minlength=len(support)) / len(b)
+                        support = np.arange(-31, 32)
+                        prob = np.mean([np.bincount(b + 31, minlength=len(support)) / len(b)
                                         for b in buckets], axis=0)
                         values = support[prob > 0]
                         cumulative = np.cumsum(prob[prob > 0])

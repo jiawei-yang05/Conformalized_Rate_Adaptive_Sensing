@@ -4,7 +4,13 @@ CoRAS predicts when to stop acquiring measurements from an early image
 reconstruction and calibrates that prediction with full conformal prediction.
 The experiments use Fashion-MNIST, M4Raw brain MRI, and NYU fastMRI knee.
 
-[Paper](https://arxiv.org/abs/2607.26887) by Jiawei Yang and Yao Zhang.
+This code reproduces the experiments in [arXiv v3](https://arxiv.org/abs/2607.26887v3)
+by Jiawei Yang and Yao Zhang. Choose the tag that matches your paper version.
+
+| Paper | Code |
+| --- | --- |
+| [v3 · December 14, 2026](https://arxiv.org/abs/2607.26887v3) | [`arxiv-v3`](https://github.com/jiawei-yang05/Conformalized_Rate_Adaptive_Sensing/tree/arxiv-v3) |
+| [v2 · December 9, 2026](https://arxiv.org/abs/2607.26887v2) | [`arxiv-v2`](https://github.com/jiawei-yang05/Conformalized_Rate_Adaptive_Sensing/tree/arxiv-v2) |
 
 ```sh
 conda env create -f environment.yml

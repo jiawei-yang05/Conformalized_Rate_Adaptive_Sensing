@@ -26,7 +26,7 @@ def calibration_terms(log, residual):
 def evaluate(terms, residual_cal, query_log, query_residual):
     """Exact sharing within ONE fixed calibration configuration only.
 
-    query_residual has shape (queries, compatible labels), already floored at R.
+    query_residual contains candidate labels minus the Horizontal prediction.
     Query atoms enter every calibration row's LOO correction.
     """
     values, cumulative, base, den = terms

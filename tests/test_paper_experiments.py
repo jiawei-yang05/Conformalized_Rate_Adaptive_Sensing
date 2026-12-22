@@ -3,7 +3,7 @@ import pytest
 
 from coras import hv_band_energy, hv_self_imputed
 from coras.fashion import split as fashion_split
-from coras.paper import configuration
+from coras.paper import configuration, vertical_result
 from coras.timing import configurations
 from scripts.mri.fastmri.run_fastmri_paper import knee, split as fastmri_split
 from scripts.mri.run_m4raw_paper import slice_split as m4raw_split
@@ -77,6 +77,39 @@ def test_vertical_q90_scores_include_held_out_candidate_and_rank_ties():
     np.testing.assert_array_equal(counts, [[3, 2, 0]])
     np.testing.assert_array_equal(ties, [[0, 2, 0]])
     np.testing.assert_array_equal(quantiles, [[1, 1, 1]])
+
+
+def test_vertical_empty_singleton_and_disconnected_candidates():
+    support = np.arange(3, 7)
+    decisions = np.array([4, 5, 4])
+    selected = np.where(support >= decisions[:, None], 0, -1)
+    counts = np.array([[-1, 0, 0, 0], [-1, -1, 1, 0], [-1, 1, 0, 1]])
+    outcome = vertical_result(support, decisions, counts, selected, np.array([[.05] * 3]), 9)
+    np.testing.assert_array_equal(outcome["stop"], [4, 5, 6])
+    np.testing.assert_array_equal(outcome["empty"], [True, False, False])
+    np.testing.assert_array_equal(np.isnan(outcome["pvalues"]), selected < 0)
+    np.testing.assert_array_equal(np.isnan(outcome["temperature"]).all(axis=2), selected < 0)
+    assert outcome["pvalues"][0, 1] == .1
+    selected[0, 1] = -1
+    with pytest.raises(ValueError, match="feasible candidates"):
+        vertical_result(support, decisions, counts, selected, np.array([[.05] * 3]), 9)
+
+
+def test_vertical_fit_uses_first_hits_before_decision():
+    # 等权情形直接按增广样本逐行计算留一分位数和名次。
+    targets = np.arange(10)
+    support = np.arange(3, 10)
+    decisions = np.full((1, 10), 4)
+    positions = {("calibration", i, 4): i for i in range(10)}
+    positions["test", 0, 4] = 10
+    result = knee.fit_vertical(targets, support, decisions, np.array([4]),
+                               np.zeros((1, len(support)), int), positions, np.zeros((11, 11)),
+                               True, {"calibration": np.full((10, 5), 6), "test": np.full((1, 5), 6)})
+    for j, z in enumerate(support[1:], 1):
+        residuals = np.r_[targets, z] - 6
+        scores = residuals - np.array([np.sort(np.delete(residuals, i))[8] for i in range(11)])
+        assert result["pvalues"][0, j] == np.mean(scores >= scores[-1])
+    assert np.isnan(result["pvalues"][0, 0])
 
 
 def test_m4raw_reshuffle_keeps_paper_counts_and_uses_slice_ids():

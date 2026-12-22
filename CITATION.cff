@@ -2,6 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite the paper below."
 title: "Conformalized Rate-Adaptive Sensing"
 type: software
+version: "arxiv-v3"
 authors:
   - family-names: "Yang"
     given-names: "Jiawei"
@@ -19,9 +20,9 @@ preferred-citation:
     - family-names: "Zhang"
       given-names: "Yao"
   year: 2026
-  month: 7
+  month: 12
   identifiers:
     - type: other
-      value: "arXiv:2607.26887"
+      value: "arXiv:2607.26887v3"
       description: "arXiv identifier"
-  url: "https://arxiv.org/abs/2607.26887"
+  url: "https://arxiv.org/abs/2607.26887v3"
